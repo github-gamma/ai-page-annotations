@@ -209,30 +209,17 @@ function removeAllAnnotations() {
 }
 
 // ============================================================
-// CDN 映射
+// CDN 映射（仅 CSS）
 // ============================================================
-const CDN_MAP = [
-  { patterns: ['jquery'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/jquery/3.7.1/jquery.min.js' },
-  { patterns: ['vue.min.js','vue.js','vue.global'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/vue/3.4.27/vue.global.min.js' },
-  { patterns: ['vue2'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/vue/2.7.16/vue.min.js' },
-  { patterns: ['react.development','react.production','react.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js' },
-  { patterns: ['react-dom.development','react-dom.production','react-dom.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js' },
-  { patterns: ['axios.min.js','axios.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/axios/1.7.2/axios.min.js' },
-  { patterns: ['lodash.min.js','lodash.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/lodash.js/4.17.21/lodash.min.js' },
-  { patterns: ['moment.min.js','moment.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/moment.js/2.30.1/moment.min.js' },
-  { patterns: ['dayjs.min.js','dayjs.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/dayjs/1.11.11/dayjs.min.js' },
-  { patterns: ['bootstrap.min.js','bootstrap.js','bootstrap.bundle'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/js/bootstrap.bundle.min.js' },
-  { patterns: ['alpinejs','alpine.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/alpinejs/3.14.1/cdn.min.js' },
-  { patterns: ['swiper.min.js','swiper.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/Swiper/11.1.4/swiper-bundle.min.js' },
-  { patterns: ['chart.min.js','chart.js','Chart.min.js'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.3/chart.min.js' }
+const CSS_CDN_MAP = [
+  { patterns: ['bootstrap.min.css','bootstrap.css'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css' },
+  { patterns: ['animate.min.css','animate.css'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css' }
 ];
 
-function matchCDN(filename) {
+function matchCSSLibrary(filename) {
   const lower = filename.toLowerCase();
-  for (const entry of CDN_MAP) {
-    for (const pattern of entry.patterns) {
-      if (lower.indexOf(pattern) !== -1) return entry.cdn;
-    }
+  for (const entry of CSS_CDN_MAP) {
+    for (const pattern of entry.patterns) { if (lower.indexOf(pattern) !== -1) return entry.cdn; }
   }
   return null;
 }
@@ -255,14 +242,14 @@ function exportHTML() {
       const toastClone = docClone.querySelector('#selector-toast-msg');
       if (toastClone) toastClone.remove();
 
-      // 阻止 SPA JS 重新渲染
+      // 禁用本域名 JS + 第三方干扰脚本（极验证等）
       blockSPARerender(docClone);
+
+      // 本域名 CSS 替换为公开 CDN
+      replaceLocalCSS(docClone, origin);
 
       // 移除服务端模板语法
       removeServerTemplateSyntax(docClone);
-
-      // 替换本域公共库为公开 CDN
-      replaceLocalCDN(docClone, origin);
 
       // 修复资源路径为绝对路径
       fixAllResourcePaths(docClone, origin);
@@ -291,59 +278,53 @@ function exportHTML() {
 }
 
 // ============================================================
-// 阻止 SPA 脚本重新渲染
+// 禁用所有本域名 JS + 第三方干扰脚本
 // ============================================================
 function blockSPARerender(doc) {
-  var blocked = ['chunk-vendors', 'app.', 'chunk-'];
   var scripts = doc.querySelectorAll('script[src]');
   for (var i = 0; i < scripts.length; i++) {
     var s = scripts[i];
     var src = s.getAttribute('src') || '';
-    for (var j = 0; j < blocked.length; j++) {
-      if (src.indexOf(blocked[j]) !== -1) {
-        s.setAttribute('data-original-src', src);
-        s.removeAttribute('src');
-        s.textContent = '/* Disabled: ' + src.split('/').pop() + ' */';
-        break;
-      }
+    var shouldBlock = false;
+
+    // 1. 禁用本域名 JS
+    if (src.indexOf(window.location.origin) === 0 || (src.indexOf('/') === 0 && src.indexOf('//') !== 0)) {
+      shouldBlock = true;
+    }
+
+    // 2. 禁用 SPA 构建文件（chunk-vendors, app. 等）
+    if (src.indexOf('chunk-vendors') !== -1 || src.indexOf('app.') !== -1 || src.indexOf('chunk-') !== -1) {
+      shouldBlock = true;
+    }
+
+    // 3. 禁用第三方干扰脚本（这些会导致页面跳转或重定向）
+    if (src.indexOf('geetest') !== -1 || src.indexOf('geevisit') !== -1) shouldBlock = true;
+    if (src.indexOf('wpstranslate') !== -1) shouldBlock = true;
+    if (src.indexOf('wps_ai') !== -1) shouldBlock = true;
+    if (src.indexOf('baidu.com') !== -1) shouldBlock = true;
+    if (src.indexOf('cnzz') !== -1 || src.indexOf('tongji') !== -1) shouldBlock = true;
+
+    if (shouldBlock) {
+      s.setAttribute('data-original-src', src);
+      s.removeAttribute('src');
+      s.textContent = '/* Disabled: ' + src.split('/').pop() + ' */';
     }
   }
 }
 
 // ============================================================
-// 替换本域公共库为 CDN
+// 本域名 CSS 替换为公开 CDN（保留样式）
 // ============================================================
-function replaceLocalCDN(doc, origin) {
-  const scripts = doc.querySelectorAll('script[src]');
-  for (const script of scripts) {
-    const src = script.getAttribute('src');
-    if (!src || !src.startsWith(origin)) continue;
-    const pathname = new URL(src).pathname;
-    const filename = pathname.split('/').pop() || '';
-    const cdnUrl = matchCDN(filename);
-    if (cdnUrl) { script.setAttribute('src', cdnUrl); }
-  }
+function replaceLocalCSS(doc, origin) {
   const links = doc.querySelectorAll('link[rel="stylesheet"][href]');
   for (const link of links) {
     const href = link.getAttribute('href');
     if (!href || !href.startsWith(origin)) continue;
     const pathname = new URL(href).pathname;
     const filename = pathname.split('/').pop() || '';
-    const cssCDN = matchCSSLibrary(filename);
-    if (cssCDN) link.setAttribute('href', cssCDN);
+    const cdnUrl = matchCSSLibrary(filename);
+    if (cdnUrl) link.setAttribute('href', cdnUrl);
   }
-}
-
-function matchCSSLibrary(filename) {
-  const lower = filename.toLowerCase();
-  const cssMap = [
-    { patterns: ['bootstrap.min.css','bootstrap.css'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css' },
-    { patterns: ['animate.min.css','animate.css'], cdn: 'https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css' }
-  ];
-  for (const entry of cssMap) {
-    for (const pattern of entry.patterns) { if (lower.indexOf(pattern) !== -1) return entry.cdn; }
-  }
-  return null;
 }
 
 // ============================================================
@@ -352,7 +333,7 @@ function matchCSSLibrary(filename) {
 function injectMinimalOverrides(doc) {
   const style = doc.createElement('style');
   style.id = 'ai-export-overrides';
-  style.textContent = '.geetest_panel{display:none!important}.wps_ai_link{display:none!important}.login-modal-overlay{display:none!important}';
+  style.textContent = '.geetest_panel,.geetest_popup,.geetest_logo,.geetest_window,.gee_popup{display:none!important}.wps_ai_link{display:none!important}.login-modal-overlay{display:none!important}';
   const head = doc.querySelector('head') || doc.documentElement;
   head.appendChild(style);
 }
