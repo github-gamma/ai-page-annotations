@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "元素框选器",
+  "version": "1.0",
+  "description": "通过鼠标框选页面元素并高亮显示",
+  "permissions": ["activeTab"],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "元素框选器"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "css": ["content.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

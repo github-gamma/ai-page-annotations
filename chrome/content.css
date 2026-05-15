@@ -1,0 +1,78 @@
+/* 框选矩形虚框 */
+.selection-rect {
+  position: fixed;
+  background: rgba(0, 120, 255, 0.2);
+  border: 2px dashed #0078ff;
+  pointer-events: none;
+  z-index: 1000000;
+  box-sizing: border-box;
+}
+
+/* 高亮被选中的元素（已确认选中） */
+.element-highlight {
+  outline: 3px solid #ff5722 !important;
+  background-color: rgba(255, 87, 34, 0.15) !important;
+  transition: all 0.05s ease;
+  cursor: pointer;
+}
+
+/* 悬停预览（按住 Ctrl 时鼠标悬停到的元素） */
+.element-hover-preview {
+  outline: 3px solid #0078ff !important;
+  background-color: rgba(0, 120, 255, 0.12) !important;
+  transition: all 0.05s ease;
+  cursor: crosshair;
+}
+
+/* 控制面板 */
+.selector-control-panel {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+  padding: 12px 18px;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-size: 14px;
+  z-index: 1000001;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border: 1px solid #e0e0e0;
+  backdrop-filter: blur(4px);
+  background: rgba(255,255,255,0.95);
+}
+
+.selector-control-panel button {
+  background: #f0f0f0;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 20px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  transition: 0.2s;
+}
+
+.selector-control-panel button:hover {
+  background: #e0e0e0;
+}
+
+.selector-control-panel .btn-primary {
+  background: #0078ff;
+  color: white;
+}
+
+.selector-control-panel .btn-primary:hover {
+  background: #0066da;
+}
+
+.selector-control-panel .badge {
+  background: #0078ff20;
+  padding: 4px 10px;
+  border-radius: 20px;
+  color: #0078ff;
+  font-weight: 600;
+  margin-left: 6px;
+}
